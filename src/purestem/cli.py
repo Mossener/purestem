@@ -24,8 +24,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("
-Shutting down PureStem...")
+        print("Shutting down PureStem...")
     finally:
         server.server_close()
     return 0
