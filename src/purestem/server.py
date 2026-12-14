@@ -176,10 +176,29 @@ def make_handler(state: PureStemState) -> type[BaseHTTPRequestHandler]:
                 self._send_json({"error": "File not found"}, HTTPStatus.NOT_FOUND)
                 return
             data = path.read_bytes()
+            total = len(data)
             mime = content_type or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+            range_hdr = self.headers.get("Range")
+            if range_hdr and range_hdr.startswith("bytes="):
+                spec = range_hdr[6:].split(",")[0].strip()
+                start_s, _, end_s = spec.partition("-")
+                start = int(start_s) if start_s else 0
+                end = int(end_s) if end_s else total - 1
+                start = max(0, min(start, total - 1))
+                end = max(start, min(end, total - 1))
+                chunk = data[start : end + 1]
+                self.send_response(HTTPStatus.PARTIAL_CONTENT)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.send_header("Accept-Ranges", "bytes")
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
+
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Length", str(total))
             self.send_header("Accept-Ranges", "bytes")
             self.end_headers()
             self.wfile.write(data)
@@ -268,6 +287,24 @@ def make_handler(state: PureStemState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                     return
                 self._send_json(rec.to_dict(), HTTPStatus.CREATED)
+                return
+
+            if path == "/api/import-folder":
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+                folder = Path(str(body.get("folder", "")).strip())
+                if not folder.is_dir():
+                    self._send_json({"error": f"Folder not found: {folder}"}, HTTPStatus.NOT_FOUND)
+                    return
+                imported = []
+                for p in sorted(folder.iterdir()):
+                    if p.is_file() and p.suffix.lower().lstrip(".") in (*AUDIO_MIME_MAP.keys(), "ncm"):
+                        try:
+                            rec = state.register_upload(p.name, p.read_bytes())
+                            imported.append(rec.to_dict())
+                        except Exception:
+                            continue
+                self._send_json({"imported": imported, "count": len(imported)})
                 return
 
             m_sep = re.fullmatch(r"/api/tracks/([a-f0-9]+)/separate", path)

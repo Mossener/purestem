@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from purestem.dsp import make_test_wav, mix_overlay, process_segment, read_wav_bytes
 from purestem.ncm import NcmDecodeError, decode_ncm_stream, encode_ncm_bytes
 from purestem.server import PureStemState
 
@@ -57,6 +58,38 @@ class TestLocalState(unittest.TestCase):
             self.assertEqual(rec.artist, "陈奕迅")
             self.assertEqual(rec.audio_format, "flac")
             self.assertEqual(rec.audio_path.read_bytes(), fake_audio)
+
+
+class TestPureStemDsp(unittest.TestCase):
+    def test_segment_vocal_isolation_and_keep_outside(self) -> None:
+        raw_wav = make_test_wav(duration_sec=1.0, sample_rate=16000)
+        audio = read_wav_bytes(raw_wav)
+
+        # Isolate vocals only in [0.2, 0.6] while keeping outside untouched
+        full_mod = process_segment(
+            audio,
+            start_sec=0.2,
+            end_sec=0.6,
+            vocal_gain=1.0,
+            inst_gain=0.0,
+            keep_outside=True,
+        )
+        self.assertEqual(full_mod.num_frames, audio.num_frames)
+        # Outside region (frame 100) should remain identical to original
+        self.assertAlmostEqual(full_mod.left[100], audio.left[100], places=4)
+        # Inside isolated region (frame 6400 = 0.4s), L and R should be nearly equal (mono vocal)
+        self.assertAlmostEqual(full_mod.left[6400], full_mod.right[6400], places=3)
+
+        # Trimmed segment export
+        trimmed = process_segment(audio, start_sec=0.2, end_sec=0.5, fade_in_sec=0.05, fade_out_sec=0.05)
+        self.assertEqual(trimmed.num_frames, int(0.3 * 16000))
+        self.assertAlmostEqual(trimmed.left[0], 0.0, places=4)
+
+    def test_overlay_mix(self) -> None:
+        base = read_wav_bytes(make_test_wav(duration_sec=1.0, sample_rate=16000))
+        ov = read_wav_bytes(make_test_wav(duration_sec=0.2, sample_rate=16000, vocal_hz=220.0))
+        mixed = mix_overlay(base, ov, insert_at_sec=0.5, overlay_gain=0.5)
+        self.assertEqual(mixed.num_frames, base.num_frames)
 
 
 if __name__ == "__main__":
