@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=65.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "purestem"
+version = "0.1.0"
+description = "Minimalist local music player with one-click vocal isolation, native NCM decoding, and segment-level audio mixing."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "cryptography>=41.0",
+]
+
+[project.optional-dependencies]
+dsp = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "soundfile>=0.12",
+]
+ai = [
+    "audio-separator>=0.20",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+purestem = "purestem.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+purestem = ["web/*"]

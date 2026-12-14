@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PureStem — 极简人声剥离与片段混音播放器</title>
+  <style>
+    :root {
+      --bg: #0c0e14;
+      --panel: #141824;
+      --panel-2: #1b2131;
+      --border: #262f45;
+      --text: #eef2ff;
+      --muted: #8b95b0;
+      --accent: #7c5cff;
+      --accent-2: #22d3ee;
+      --danger: #f43f5e;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top right, #191d32 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 28px 18px 60px;
+    }
+    .app {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #fff, var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand span { color: var(--muted); font-size: 13px; }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .card {
+      background: rgba(20, 24, 36, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      backdrop-filter: blur(8px);
+    }
+    .dropzone {
+      border: 1.5px dashed #3a4666;
+      border-radius: 14px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: rgba(124, 92, 255, 0.04);
+    }
+    .dropzone.dragover {
+      border-color: var(--accent-2);
+      background: rgba(34, 211, 238, 0.08);
+    }
+    .dropzone strong { color: #fff; }
+    .dropzone p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .track-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .cover {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      overflow: hidden;
+    }
+    .cover img { width: 100%; height: 100%; object-fit: cover; }
+    .track-meta { flex: 1; min-width: 0; }
+    .track-meta h2 {
+      margin: 0;
+      font-size: 18px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-meta .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #232a40; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), #5b3df5);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.1); }
+    button.active {
+      border-color: var(--accent-2);
+      color: var(--accent-2);
+      background: rgba(34, 211, 238, 0.1);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .wave-wrap {
+      position: relative;
+      margin-top: 14px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0d111b;
+      border: 1px solid var(--border);
+      user-select: none;
+    }
+    canvas#waveform {
+      display: block;
+      width: 100%;
+      height: 124px;
+      cursor: crosshair;
+    }
+    .time-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .slider-head strong { color: var(--text); font-weight: 500; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-2);
+      cursor: pointer;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 6px 0 0;
+    }
+    .status-line {
+      font-size: 12px;
+      color: var(--accent-2);
+      min-height: 18px;
+    }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>PureStem</h1>
+        <span>极简人声剥离 · 原生 NCM · 片段混音</span>
+      </div>
+      <div class="badge" id="engineBadge">检测引擎中...</div>
+    </header>
+
+    <div class="card">
+      <div class="dropzone" id="dropzone">
+        <strong>拖入歌曲或点击选择文件</strong>
+        <p>原生支持网易云 <code>.ncm</code>、MP3、FLAC、WAV、OGG、M4A · 全程本地处理不上传云端</p>
+        <input type="file" id="fileInput" accept=".ncm,.mp3,.flac,.wav,.ogg,.m4a,audio/*" hidden />
+      </div>
+      <div class="status-line" id="statusLine" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card" id="playerCard" style="display:none;">
+      <div class="track-header">
+        <div class="cover" id="coverBox">🎵</div>
+        <div class="track-meta">
+          <h2 id="trackTitle">未加载音频</h2>
+          <div class="sub" id="trackSub">—</div>
+        </div>
+        <button id="aiSeparateBtn" title="使用本地 AI 模型做录音室级人声/伴奏分离">✨ AI 深度剥离</button>
+      </div>
+
+      <div class="wave-wrap">
+        <canvas id="waveform" width="940" height="124"></canvas>
+      </div>
+      <div class="time-bar">
+        <span id="timeCurrent">00:00.0</span>
+        <span id="segmentInfo">提示：在波形上按住拖动可框选 [A - B] 片段</span>
+        <span id="timeTotal">00:00.0</span>
+      </div>
+
+      <div class="controls-row">
+        <button class="primary" id="playBtn">▶ 播放</button>
+        <button id="loopSegBtn">🔁 仅循环片段</button>
+        <button id="clearSegBtn">清除框选</button>
+        <button id="exportBtn" style="margin-left:auto;">⬇ 导出当前处理/片段 (WAV)</button>
+      </div>
+    </div>
+
+    <div class="grid-2" id="mixerGrid" style="display:none;">
+      <div class="card">
+        <div class="section-title">
+          <span>🎤 一键人声剥离</span>
+          <span class="badge" id="modeTag">实时即时模式</span>
+        </div>
+        <div class="pill-row">
+          <button class="pill active" data-preset="original">原曲</button>
+          <button class="pill" data-preset="pure-vocal">纯人声 (清唱感)</button>
+          <button class="pill" data-preset="vocal-focus">人声突出 (弱伴奏)</button>
+          <button class="pill" data-preset="instrumental">纯伴奏</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>人声比例</strong><span id="vocalVal">100%</span></div>
+          <input type="range" id="vocalGain" min="0" max="150" value="100" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>伴奏比例</strong><span id="instVal">100%</span></div>
+          <input type="range" id="instGain" min="0" max="150" value="100" />
+        </div>
+        <p class="hint">
+          即时模式通过立体声中置人声提取与人声频段聚焦实现零等待试听；点击右上角「AI 深度剥离」可切换本地 AI 独立音轨。
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>🎛 简易调音与片段混音</span>
+          <span class="badge" id="scopeBadge">作用于：整首</span>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>低音 (Bass 120Hz)</strong><span id="bassVal">0 dB</span></div>
+          <input type="range" id="eqBass" min="-12" max="12" step="0.5" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>人声质感 (Mid 1.8kHz)</strong><span id="midVal">0 dB</span></div>
+          <input type="range" id="eqMid" min="-12" max="12" step="0.5" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>气声/通透度 (Air 6kHz)</strong><span id="trebleVal">0 dB</span></div>
+          <input type="range" id="eqTreble" min="-12" max="12" step="0.5" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><strong>播放速度</strong><span id="rateVal">1.00x</span></div>
+          <input type="range" id="playRate" min="0.7" max="1.35" step="0.05" value="1" />
+        </div>
+        <div class="controls-row" style="margin-top:8px;">
+          <button id="overlayBtn">➕ 叠加一段混音音频</button>
+          <input type="file" id="overlayInput" accept=".ncm,.mp3,.flac,.wav,.ogg,.m4a,audio/*" hidden />
+          <span class="hint" id="overlayLabel" style="margin:0;">未叠加</span>
+        </div>
+        <div class="slider-row" id="overlayVolRow" style="display:none; margin-top:8px;">
+          <div class="slider-head"><strong>叠加音轨音量</strong><span id="overlayVolVal">50%</span></div>
+          <input type="range" id="overlayVol" min="0" max="100" value="50" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      ctx: null,
+      track: null,
+      mainBuffer: null,
+      vocalBuffer: null,
+      instBuffer: null,
+      overlayBuffer: null,
+      useAiStems: false,
+      isPlaying: false,
+      offset: 0,
+      startedAt: 0,
+      segStart: null,
+      segEnd: null,
+      loopSegment: false,
+      dragging: false,
+      dragAnchor: 0,
+      nodes: null,
+      rafId: null,
+      aiAvailable: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("waveform");
+    const c2d = canvas.getContext("2d");
+
+    function ensureAudioCtx() {
+      if (!state.ctx) {
+        state.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (state.ctx.state === "suspended") state.ctx.resume();
+      return state.ctx;
+    }
+
+    function fmtTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = sec - m * 60;
+      return `${String(m).padStart(2, "0")}:${s.toFixed(1).padStart(4, "0")}`;
+    }
+
+    function setStatus(msg) {
+      $("statusLine").textContent = msg;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        state.aiAvailable = Boolean(data.ai_engine && data.ai_engine.available);
+        $("engineBadge").textContent = state.aiAvailable
+          ? "AI 引擎已就绪 · 即时模式可用"
+          : "即时模式就绪 (可按需安装 AI 引擎)";
+      } catch {
+        $("engineBadge").textContent = "本地服务未连接";
+      }
+    }
+
+    async function uploadFile(file) {
+      setStatus(`正在本地解码 ${file.name}...`);
+      const res = await fetch(`/api/upload?filename=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        body: file,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "上传失败");
+      return data;
+    }
+
+    async function loadTrackFile(file) {
+      try {
+        stopPlayback();
+        const track = await uploadFile(file);
+        state.track = track;
+        state.useAiStems = false;
+        state.vocalBuffer = null;
+        state.instBuffer = null;
+        state.segStart = null;
+        state.segEnd = null;
+        state.offset = 0;
+
+        $("trackTitle").textContent = track.title || file.name;
+        $("trackSub").textContent = [track.artist, track.album, track.format.toUpperCase()].filter(Boolean).join(" · ");
+        $("coverBox").innerHTML = track.cover_url ? `<img src="${track.cover_url}" alt="cover" />` : "🎵";
+        $("modeTag").textContent = "实时即时模式";
+
+        const ctx = ensureAudioCtx();
+        const audioRes = await fetch(track.audio_url);
+        const arrBuf = await audioRes.arrayBuffer();
+        state.mainBuffer = await ctx.decodeAudioData(arrBuf);
+
+        $("playerCard").style.display = "block";
+        $("mixerGrid").style.display = "grid";
+        $("timeTotal").textContent = fmtTime(state.mainBuffer.duration);
+        updateSegmentUI();
+        drawWaveform();
+        setStatus(`已加载：${track.title}（${fmtTime(state.mainBuffer.duration)}）`);
+      } catch (err) {
+        setStatus(`加载失败：${err.message}`);
+      }
+    }
+
+    // Build real-time Web Audio graph for either AI stems or Instant Mid/Side vocal isolation.
+    function buildAudioGraph(ctx, startOffset, durationLimit) {
+      const rate = parseFloat($("playRate").value);
+      const vocalGainVal = parseFloat($("vocalGain").value) / 100;
+      const instGainVal = parseFloat($("instGain").value) / 100;
+
+      const eqBass = ctx.createBiquadFilter();
+      eqBass.type = "lowshelf";
+      eqBass.frequency.value = 120;
+      eqBass.gain.value = parseFloat($("eqBass").value);
+
+      const eqMid = ctx.createBiquadFilter();
+      eqMid.type = "peaking";
+      eqMid.frequency.value = 1800;
+      eqMid.Q.value = 1.0;
+      eqMid.gain.value = parseFloat($("eqMid").value);
+
+      const eqTreble = ctx.createBiquadFilter();
+      eqTreble.type = "highshelf";
+      eqTreble.frequency.value = 6000;
+      eqTreble.gain.value = parseFloat($("eqTreble").value);
+
+      eqBass.connect(eqMid);
+      eqMid.connect(eqTreble);
+      eqTreble.connect(ctx.destination);
+
+      const sources = [];
+      let vocalGainNode, instGainNode;
+
+      if (state.useAiStems && state.vocalBuffer && state.instBuffer) {
+        const vSrc = ctx.createBufferSource();
+        vSrc.buffer = state.vocalBuffer;
+        vSrc.playbackRate.value = rate;
+        vocalGainNode = ctx.createGain();
+        vocalGainNode.gain.value = vocalGainVal;
+        vSrc.connect(vocalGainNode).connect(eqBass);
+        sources.push(vSrc);
+
+        const iSrc = ctx.createBufferSource();
+        iSrc.buffer = state.instBuffer;
+        iSrc.playbackRate.value = rate;
+        instGainNode = ctx.createGain();
+        instGainNode.gain.value = instGainVal;
+        iSrc.connect(instGainNode).connect(eqBass);
+        sources.push(iSrc);
+      } else {
+        // Instant Mid/Side vocal isolation graph:
+        // Mid (center vocals) = (L + R) * 0.5 through vocal presence band
+        // Side (stereo instruments) = (L - R) * 0.5
+        const src = ctx.createBufferSource();
+        src.buffer = state.mainBuffer;
+        src.playbackRate.value = rate;
+        sources.push(src);
+
+        const splitter = ctx.createChannelSplitter(2);
+        src.connect(splitter);
+
+        // Mid sum (L + R)
+        const midSum = ctx.createGain();
+        midSum.gain.value = 0.5;
+        splitter.connect(midSum, 0);
+        splitter.connect(midSum, Math.min(1, state.mainBuffer.numberOfChannels - 1));
+
+        // Side diff (L - R)
+        const sideSum = ctx.createGain();
+        sideSum.gain.value = 0.5;
+        const invertR = ctx.createGain();
+        invertR.gain.value = -1;
+        splitter.connect(sideSum, 0);
+        splitter.connect(invertR, Math.min(1, state.mainBuffer.numberOfChannels - 1));
+        invertR.connect(sideSum);
+
+        // Gentle highpass on vocal path to strip sub-bass kick/bass when isolating vocals
+        const vocalHP = ctx.createBiquadFilter();
+        vocalHP.type = "highpass";
+        vocalHP.frequency.value = 140;
+        vocalGainNode = ctx.createGain();
+        vocalGainNode.gain.value = vocalGainVal;
+        midSum.connect(vocalHP).connect(vocalGainNode).connect(eqBass);
+
+        instGainNode = ctx.createGain();
+        instGainNode.gain.value = instGainVal;
+        sideSum.connect(instGainNode).connect(eqBass);
+      }
+
+      // Optional overlay mix track
+      let overlayGainNode = null;
+      if (state.overlayBuffer) {
+        const oSrc = ctx.createBufferSource();
+        oSrc.buffer = state.overlayBuffer;
+        oSrc.playbackRate.value = rate;
+        overlayGainNode = ctx.createGain();
+        overlayGainNode.gain.value = parseFloat($("overlayVol").value) / 100;
+        oSrc.connect(overlayGainNode).connect(eqBass);
+        sources.push(oSrc);
+      }
+
+      for (const s of sources) {
+        if (durationLimit != null) {
+          s.start(0, startOffset, durationLimit);
+        } else {
+          s.start(0, startOffset);
+        }
+      }
+
+      return { sources, vocalGainNode, instGainNode, overlayGainNode, eqBass, eqMid, eqTreble };
+    }
+
+    function startPlayback() {
+      if (!state.mainBuffer) return;
+      const ctx = ensureAudioCtx();
+      stopPlayback(true);
+
+      let startAt = state.offset;
+      let dur = null;
+      if (state.loopSegment && state.segStart != null && state.segEnd != null) {
+        if (startAt < state.segStart || startAt >= state.segEnd) startAt = state.segStart;
+        dur = Math.max(0.05, state.segEnd - startAt);
+      }
+      if (startAt >= state.mainBuffer.duration) startAt = 0;
+
+      state.nodes = buildAudioGraph(ctx, startAt, dur);
+      state.offset = startAt;
+      state.startedAt = ctx.currentTime;
+      state.isPlaying = true;
+      $("playBtn").textContent = "⏸ 暂停";
+
+      state.nodes.sources[0].onended = () => {
+        if (!state.isPlaying) return;
+        if (state.loopSegment && state.segStart != null && state.segEnd != null) {
+          state.offset = state.segStart;
+          startPlayback();
+        } else {
+          stopPlayback(false);
+          state.offset = 0;
+          drawWaveform();
+        }
+      };
+
+      tickUI();
+    }
+
+    function stopPlayback(keepOffset = true) {
+      if (state.nodes) {
+        for (const s of state.nodes.sources) {
+          try { s.onended = null; s.stop(); } catch {}
+        }
+        state.nodes = null;
+      }
+      if (state.isPlaying && keepOffset && state.ctx) {
+        const rate = parseFloat($("playRate").value);
+        state.offset += (state.ctx.currentTime - state.startedAt) * rate;
+      }
+      state.isPlaying = false;
+      $("playBtn").textContent = "▶ 播放";
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+    }
+
+    function getCurrentTime() {
+      if (!state.isPlaying || !state.ctx) return state.offset;
+      const rate = parseFloat($("playRate").value);
+      return Math.min(state.mainBuffer.duration, state.offset + (state.ctx.currentTime - state.startedAt) * rate);
+    }
+
+    function tickUI() {
+      if (!state.isPlaying) return;
+      const cur = getCurrentTime();
+      $("timeCurrent").textContent = fmtTime(cur);
+      drawWaveform(cur);
+      state.rafId = requestAnimationFrame(tickUI);
+    }
+
+    function drawWaveform(playheadSec = state.offset) {
+      const w = canvas.width;
+      const h = canvas.height;
+      c2d.clearRect(0, 0, w, h);
+
+      if (!state.mainBuffer) return;
+      const data = state.mainBuffer.getChannelData(0);
+      const step = Math.max(1, Math.floor(data.length / w));
+      const mid = h / 2;
+
+      // Segment highlight
+      if (state.segStart != null && state.segEnd != null) {
+        const x1 = (state.segStart / state.mainBuffer.duration) * w;
+        const x2 = (state.segEnd / state.mainBuffer.duration) * w;
+        c2d.fillStyle = "rgba(34, 211, 238, 0.16)";
+        c2d.fillRect(x1, 0, x2 - x1, h);
+        c2d.strokeStyle = "#22d3ee";
+        c2d.lineWidth = 1.5;
+        c2d.beginPath();
+        c2d.moveTo(x1, 0); c2d.lineTo(x1, h);
+        c2d.moveTo(x2, 0); c2d.lineTo(x2, h);
+        c2d.stroke();
+      }
+
+      // Waveform bars
+      const playX = (playheadSec / state.mainBuffer.duration) * w;
+      for (let x = 0; x < w; x += 2) {
+        let peak = 0;
+        const base = x * step;
+        for (let j = 0; j < step; j += 8) {
+          const v = Math.abs(data[base + j] || 0);
+          if (v > peak) peak = v;
+        }
+        const barH = Math.max(2, peak * (h * 0.85));
+        c2d.fillStyle = x <= playX ? "#7c5cff" : "#3a4666";
+        c2d.fillRect(x, mid - barH / 2, 1.5, barH);
+      }
+
+      // Playhead
+      c2d.fillStyle = "#ffffff";
+      c2d.fillRect(playX, 0, 2, h);
+    }
+
+    function updateSegmentUI() {
+      if (state.segStart != null && state.segEnd != null) {
+        $("segmentInfo").textContent = `已框选片段：${fmtTime(state.segStart)} → ${fmtTime(state.segEnd)} (${(state.segEnd - state.segStart).toFixed(1)}s)`;
+        $("scopeBadge").textContent = "作用于：选中片段";
+      } else {
+        $("segmentInfo").textContent = "提示：在波形上按住拖动可框选 [A - B] 片段";
+        $("scopeBadge").textContent = "作用于：整首";
+      }
+    }
+
+    // Export current segment (or whole track) through OfflineAudioContext to WAV
+    async function exportWav() {
+      if (!state.mainBuffer) return;
+      setStatus("正在渲染导出 WAV...");
+      const start = state.segStart != null ? state.segStart : 0;
+      const end = state.segEnd != null ? state.segEnd : state.mainBuffer.duration;
+      const rate = parseFloat($("playRate").value);
+      const outDur = Math.max(0.1, (end - start) / rate);
+      const sr = state.mainBuffer.sampleRate;
+      const offCtx = new OfflineAudioContext(2, Math.ceil(outDur * sr), sr);
+
+      buildAudioGraph(offCtx, start, end - start);
+      const rendered = await offCtx.startRendering();
+      const wavBlob = audioBufferToWavBlob(rendered);
+      const url = URL.createObjectURL(wavBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      const baseName = (state.track && state.track.title) || "purestem";
+      a.download = `${baseName}_purestem.wav`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("WAV 导出完成！");
+    }
+
+    function audioBufferToWavBlob(buffer) {
+      const numCh = buffer.numberOfChannels;
+      const len = buffer.length * numCh * 2;
+      const ab = new ArrayBuffer(44 + len);
+      const view = new DataView(ab);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + len, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numCh, true);
+      view.setUint32(24, buffer.sampleRate, true);
+      view.setUint32(28, buffer.sampleRate * numCh * 2, true);
+      view.setUint16(32, numCh * 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, len, true);
+      const channels = Array.from({ length: numCh }, (_, i) => buffer.getChannelData(i));
+      let offset = 44;
+      for (let i = 0; i < buffer.length; i++) {
+        for (let ch = 0; ch < numCh; ch++) {
+          const sample = Math.max(-1, Math.min(1, channels[ch][i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([ab], { type: "audio/wav" });
+    }
+
+    // Event bindings
+    const dz = $("dropzone");
+    dz.addEventListener("click", () => $("fileInput").click());
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) loadTrackFile(e.dataTransfer.files[0]);
+    });
+    $("fileInput").addEventListener("change", (e) => {
+      if (e.target.files[0]) loadTrackFile(e.target.files[0]);
+    });
+
+    $("playBtn").addEventListener("click", () => {
+      if (state.isPlaying) stopPlayback(true);
+      else startPlayback();
+    });
+
+    $("loopSegBtn").addEventListener("click", () => {
+      state.loopSegment = !state.loopSegment;
+      $("loopSegBtn").classList.toggle("active", state.loopSegment);
+      if (state.isPlaying) startPlayback();
+    });
+
+    $("clearSegBtn").addEventListener("click", () => {
+      state.segStart = null;
+      state.segEnd = null;
+      state.loopSegment = false;
+      $("loopSegBtn").classList.remove("active");
+      updateSegmentUI();
+      drawWaveform();
+    });
+
+    $("exportBtn").addEventListener("click", exportWav);
+
+    // Waveform click-to-seek & drag-to-select segment
+    canvas.addEventListener("mousedown", (e) => {
+      if (!state.mainBuffer) return;
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      state.dragging = true;
+      state.dragAnchor = ratio * state.mainBuffer.duration;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!state.dragging || !state.mainBuffer) return;
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const t = ratio * state.mainBuffer.duration;
+      if (Math.abs(t - state.dragAnchor) > 0.25) {
+        state.segStart = Math.min(state.dragAnchor, t);
+        state.segEnd = Math.max(state.dragAnchor, t);
+        updateSegmentUI();
+        drawWaveform();
+      }
+    });
+    window.addEventListener("mouseup", (e) => {
+      if (!state.dragging || !state.mainBuffer) return;
+      state.dragging = false;
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const t = ratio * state.mainBuffer.duration;
+      if (Math.abs(t - state.dragAnchor) <= 0.25) {
+        state.offset = t;
+        $("timeCurrent").textContent = fmtTime(t);
+        if (state.isPlaying) startPlayback();
+        else drawWaveform(t);
+      }
+    });
+
+    // Real-time mixer sliders
+    function bindSlider(id, labelId, suffix, onUpdate) {
+      $(id).addEventListener("input", () => {
+        const val = $(id).value;
+        $(labelId).textContent = `${val}${suffix}`;
+        onUpdate(parseFloat(val));
+      });
+    }
+    bindSlider("vocalGain", "vocalVal", "%", (v) => {
+      if (state.nodes && state.nodes.vocalGainNode) state.nodes.vocalGainNode.gain.value = v / 100;
+    });
+    bindSlider("instGain", "instVal", "%", (v) => {
+      if (state.nodes && state.nodes.instGainNode) state.nodes.instGainNode.gain.value = v / 100;
+    });
+    bindSlider("eqBass", "bassVal", " dB", (v) => {
+      if (state.nodes && state.nodes.eqBass) state.nodes.eqBass.gain.value = v;
+    });
+    bindSlider("eqMid", "midVal", " dB", (v) => {
+      if (state.nodes && state.nodes.eqMid) state.nodes.eqMid.gain.value = v;
+    });
+    bindSlider("eqTreble", "trebleVal", " dB", (v) => {
+      if (state.nodes && state.nodes.eqTreble) state.nodes.eqTreble.gain.value = v;
+    });
+    bindSlider("playRate", "rateVal", "x", () => {
+      if (state.isPlaying) startPlayback();
+    });
+    bindSlider("overlayVol", "overlayVolVal", "%", (v) => {
+      if (state.nodes && state.nodes.overlayGainNode) state.nodes.overlayGainNode.gain.value = v / 100;
+    });
+
+    // Presets
+    const presets = {
+      original: { v: 100, i: 100 },
+      "pure-vocal": { v: 120, i: 0 },
+      "vocal-focus": { v: 115, i: 25 },
+      instrumental: { v: 0, i: 110 },
+    };
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = presets[btn.dataset.preset];
+        $("vocalGain").value = p.v;
+        $("instGain").value = p.i;
+        $("vocalVal").textContent = `${p.v}%`;
+        $("instVal").textContent = `${p.i}%`;
+        if (state.nodes && state.nodes.vocalGainNode) state.nodes.vocalGainNode.gain.value = p.v / 100;
+        if (state.nodes && state.nodes.instGainNode) state.nodes.instGainNode.gain.value = p.i / 100;
+      });
+    });
+
+    // Overlay audio track
+    $("overlayBtn").addEventListener("click", () => $("overlayInput").click());
+    $("overlayInput").addEventListener("change", async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const track = await uploadFile(f);
+        const ctx = ensureAudioCtx();
+        const res = await fetch(track.audio_url);
+        state.overlayBuffer = await ctx.decodeAudioData(await res.arrayBuffer());
+        $("overlayLabel").textContent = `已叠加：${track.title}`;
+        $("overlayVolRow").style.display = "flex";
+        setStatus(`叠加音轨已就绪：${track.title}`);
+        if (state.isPlaying) startPlayback();
+      } catch (err) {
+        setStatus(`叠加音轨加载失败：${err.message}`);
+      }
+    });
+
+    // AI Deep Separation button
+    $("aiSeparateBtn").addEventListener("click", async () => {
+      if (!state.track) return;
+      setStatus("正在启动本地 AI 人声剥离...");
+      const res = await fetch(`/api/tracks/${state.track.id}/separate`, { method: "POST" });
+      if (!res.ok) {
+        setStatus("启动 AI 剥离失败");
+        return;
+      }
+      const poll = setInterval(async () => {
+        const r = await fetch(`/api/tracks/${state.track.id}`);
+        const t = await r.json();
+        if (t.ai_status === "ready") {
+          clearInterval(poll);
+          const ctx = ensureAudioCtx();
+          if (t.vocals_url) {
+            state.vocalBuffer = await ctx.decodeAudioData(await (await fetch(t.vocals_url)).arrayBuffer());
+          }
+          if (t.instrumental_url) {
+            state.instBuffer = await ctx.decodeAudioData(await (await fetch(t.instrumental_url)).arrayBuffer());
+          }
+          state.useAiStems = Boolean(state.vocalBuffer && state.instBuffer);
+          $("modeTag").textContent = "AI 录音室级独立音轨";
+          setStatus("AI 深度剥离完成！现在拉动人声/伴奏推子即可听纯清唱。");
+          if (state.isPlaying) startPlayback();
+        } else if (t.ai_status === "error") {
+          clearInterval(poll);
+          setStatus(`AI 引擎提示：${t.ai_error}`);
+        }
+      }, 1500);
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>
