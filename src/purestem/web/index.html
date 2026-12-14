@@ -3,304 +3,802 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PureStem — 极简人声剥离与片段混音播放器</title>
+  <title>PureStem</title>
   <style>
     :root {
-      --bg: #0c0e14;
-      --panel: #141824;
-      --panel-2: #1b2131;
-      --border: #262f45;
-      --text: #eef2ff;
-      --muted: #8b95b0;
-      --accent: #7c5cff;
-      --accent-2: #22d3ee;
-      --danger: #f43f5e;
+      --bg-app: #0b0d12;
+      --bg-sidebar: #0f1219;
+      --bg-stage: #121620;
+      --bg-dock: #141824;
+      --bg-card: rgba(255, 255, 255, 0.04);
+      --bg-hover: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f5f9;
+      --muted: #8c96ab;
+      --accent: #ec4141;      /* Classic NetEase-inspired crimson accent */
+      --accent-2: #22d3ee;    /* Cyan highlight for vocal/segment studio */
+      --accent-soft: rgba(236, 65, 65, 0.16);
       --ok: #10b981;
     }
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: radial-gradient(circle at top right, #191d32 0%, var(--bg) 55%);
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
       color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding: 24px 18px 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     }
-    .app {
-      width: 100%;
-      max-width: 1040px;
+
+    /* Full Desktop App Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 244px 1fr auto;
+      grid-template-rows: 1fr 84px;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      grid-column: 1;
+      grid-row: 1;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      overflow: hidden;
     }
-    header {
+    .logo-bar {
+      padding: 20px 18px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), #ff6b6b);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(236, 65, 65, 0.35);
+    }
+    .logo-text { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+    .logo-ver { font-size: 11px; color: var(--muted); margin-left: auto; }
+
+    .nav-group { padding: 4px 10px; display: flex; flex-direction: column; gap: 2px; }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .nav-btn.active { background: var(--accent-soft); color: #fff; font-weight: 600; }
+
+    .side-section-title {
+      padding: 16px 18px 8px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
       display: flex;
       justify-content: space-between;
       align-items: center;
+    }
+    .import-actions {
+      padding: 0 12px 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .btn-mini {
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-mini:hover { background: var(--bg-hover); border-color: rgba(255, 255, 255, 0.18); }
+
+    .side-playlist {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .side-track {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .side-track:hover { background: var(--bg-hover); }
+    .side-track.active { background: rgba(236, 65, 65, 0.16); }
+    .side-track .idx { font-size: 11px; color: var(--muted); width: 18px; text-align: center; flex-shrink: 0; }
+    .side-track.active .idx { color: var(--accent); font-weight: 700; }
+    .side-track .info { min-width: 0; flex: 1; }
+    .side-track .name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .side-track.active .name { color: #ff8585; font-weight: 600; }
+    .side-track .artist { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .side-track .fmt { font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
+
+    .engine-foot {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+
+    /* Center Main Stage */
+    .stage {
+      grid-column: 2;
+      grid-row: 1;
+      position: relative;
+      overflow-y: auto;
+      background: radial-gradient(ellipse at 30% 15%, rgba(236, 65, 65, 0.12), transparent 55%),
+                  radial-gradient(ellipse at 80% 80%, rgba(34, 211, 238, 0.08), transparent 55%),
+                  var(--bg-stage);
+      display: flex;
+      flex-direction: column;
+      padding: 26px 34px;
+    }
+    .stage-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
       gap: 12px;
+    }
+    .status-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      max-width: 480px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Empty Welcome State */
+    .empty-hero {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+    }
+    .vinyl-placeholder {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #242a3a 0%, #242a3a 22%, #0e1118 24%, #181d29 52%, #0e1118 54%, #161b26 100%);
+      border: 2px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+    }
+    .empty-hero h2 { margin: 0; font-size: 22px; font-weight: 600; }
+    .empty-hero p { margin: 0; color: var(--muted); font-size: 13px; max-width: 420px; line-height: 1.6; }
+    .cta-row { display: flex; gap: 10px; margin-top: 6px; }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(236, 65, 65, 0.35);
+      transition: transform 0.12s, filter 0.15s;
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-ghost {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-ghost:hover { background: var(--bg-hover); }
+
+    /* Now Playing Hero */
+    .now-playing {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      gap: 26px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .hero-row {
+      display: flex;
+      align-items: center;
+      gap: 32px;
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: baseline; gap: 10px; }
-    .brand h1 {
-      margin: 0;
-      font-size: 22px;
-      letter-spacing: 0.5px;
-      background: linear-gradient(90deg, #fff, var(--accent-2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .vinyl-wrap {
+      position: relative;
+      width: 216px;
+      height: 216px;
+      flex-shrink: 0;
     }
-    .brand span { color: var(--muted); font-size: 13px; }
-    .badge {
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--panel-2);
+    .vinyl-disc {
+      width: 216px;
+      height: 216px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #181c26 0%, #10131c 48%, #1d2332 50%, #0d1017 100%);
+      padding: 26px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+      animation: spin 22s linear infinite;
+      animation-play-state: paused;
+    }
+    .vinyl-disc.playing { animation-play-state: running; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .vinyl-art {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--accent), #7c5cff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.35);
+    }
+    .vinyl-art img { width: 100%; height: 100%; object-fit: cover; }
+
+    .hero-info { flex: 1; min-width: 240px; }
+    .hero-tag-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .chip {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--bg-card);
       border: 1px solid var(--border);
       color: var(--muted);
     }
-    .card {
-      background: rgba(20, 24, 36, 0.92);
+    .chip.cyan { border-color: rgba(34, 211, 238, 0.4); color: var(--accent-2); background: rgba(34, 211, 238, 0.08); }
+    .hero-info h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.2px;
+    }
+    .hero-sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+    /* One-Click Vocal Preset Strip right in Now Playing */
+    .preset-strip {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .preset-btn {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover { background: var(--bg-hover); }
+    .preset-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(236, 65, 65, 0.3);
+    }
+    .preset-btn.ai-btn {
+      border-color: rgba(34, 211, 238, 0.45);
+      color: var(--accent-2);
+    }
+    .preset-btn.ai-btn:hover { background: rgba(34, 211, 238, 0.12); }
+
+    /* Waveform Studio Card */
+    .wave-card {
+      background: rgba(10, 12, 18, 0.65);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 18px 20px;
-      backdrop-filter: blur(8px);
+      padding: 14px 16px 12px;
     }
-    .dropzone {
-      border: 1.5px dashed #3a4666;
-      border-radius: 14px;
-      padding: 20px;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      background: rgba(124, 92, 255, 0.04);
+    .wave-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 10px;
+      flex-wrap: wrap;
     }
-    .dropzone.dragover { border-color: var(--accent-2); background: rgba(34, 211, 238, 0.08); }
-    .dropzone strong { color: #fff; }
-    .dropzone p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
-    .track-header { display: flex; align-items: center; gap: 16px; }
-    .cover {
-      width: 64px;
-      height: 64px;
+    .wave-actions { display: flex; gap: 6px; }
+    canvas#waveform {
+      display: block;
+      width: 100%;
+      height: 112px;
+      cursor: crosshair;
+      border-radius: 8px;
+    }
+
+    /* Right Studio Drawer (Vocal & Segment Mixer) */
+    .studio-drawer {
+      grid-column: 3;
+      grid-row: 1;
+      width: 304px;
+      background: var(--bg-sidebar);
+      border-left: 1px solid var(--border);
+      padding: 18px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: width 0.2s ease, padding 0.2s ease;
+    }
+    .studio-drawer.collapsed {
+      width: 0;
+      padding: 0;
+      border-left: none;
+      overflow: hidden;
+    }
+    .drawer-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .studio-block {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
       border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      padding: 12px 14px;
+    }
+    .studio-block h4 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+    .fader { margin-bottom: 10px; }
+    .fader:last-child { margin-bottom: 0; }
+    .fader-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .fader-head span:last-child { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Bottom Classic Player Dock */
+    .dock {
+      grid-column: 1 / 4;
+      grid-row: 2;
+      background: var(--bg-dock);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 280px 1fr 280px;
+      align-items: center;
+      padding: 0 20px;
+      gap: 16px;
+    }
+    .dock-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .dock-cover {
+      width: 50px;
+      height: 50px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2a3247, #1a2030);
+      overflow: hidden;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 24px;
-      overflow: hidden;
+      font-size: 20px;
     }
-    .cover img { width: 100%; height: 100%; object-fit: cover; }
-    .track-meta { flex: 1; min-width: 0; }
-    .track-meta h2 { margin: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .track-meta .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
-    .controls-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-    button {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 13px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    button:hover:not(:disabled) { border-color: var(--accent); background: #232a40; }
-    button.primary {
-      background: linear-gradient(135deg, var(--accent), #5b3df5);
-      border-color: transparent;
-      font-weight: 600;
-    }
-    button.primary:hover:not(:disabled) { filter: brightness(1.1); }
-    button.active {
-      border-color: var(--accent-2);
-      color: var(--accent-2);
-      background: rgba(34, 211, 238, 0.1);
-    }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .wave-wrap {
-      position: relative;
-      margin-top: 14px;
-      border-radius: 12px;
-      overflow: hidden;
-      background: #0d111b;
-      border: 1px solid var(--border);
-      user-select: none;
-    }
-    canvas#waveform { display: block; width: 100%; height: 124px; cursor: crosshair; }
-    .time-bar {
+    .dock-cover img { width: 100%; height: 100%; object-fit: cover; }
+    .dock-meta { min-width: 0; }
+    .dock-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dock-artist { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .dock-center {
       display: flex;
-      justify-content: space-between;
-      font-size: 12px;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .transport {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .icon-btn {
+      background: transparent;
+      border: none;
       color: var(--muted);
-      margin-top: 6px;
-      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, background 0.15s;
+    }
+    .icon-btn:hover { color: #fff; background: var(--bg-hover); }
+    .icon-btn.active { color: var(--accent-2); }
+    .play-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: #fff;
+      color: #0c0e14;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s;
+    }
+    .play-circle:hover { transform: scale(1.06); }
+
+    .progress-row {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
-    .section-title {
-      font-size: 14px;
-      font-weight: 600;
-      margin: 0 0 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 11px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-    .slider-head strong { color: var(--text); font-weight: 500; }
-    input[type="range"] { width: 100%; accent-color: var(--accent-2); cursor: pointer; }
-    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 6px 0 0; }
-    .status-line { font-size: 12px; color: var(--accent-2); min-height: 18px; }
-    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-    .pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; }
-    .playlist { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
-    .pl-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid transparent;
-      cursor: pointer;
-      font-size: 13px;
-    }
-    .pl-item:hover { border-color: var(--border); }
-    .pl-item.active { border-color: var(--accent-2); background: rgba(34, 211, 238, 0.08); }
-    .pl-item .meta { color: var(--muted); font-size: 12px; }
-    .kbd {
       font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: #101420;
       color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .progress-track {
+      flex: 1;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      position: relative;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .dock-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .vol-slider { width: 84px !important; }
+
+    /* Full-window Drag Overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 13, 18, 0.85);
+      backdrop-filter: blur(6px);
+      z-index: 99;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 3px dashed var(--accent-2);
+      margin: 14px;
+      border-radius: 20px;
+      pointer-events: none;
+    }
+    .drop-overlay.visible { display: flex; }
+    .drop-overlay h2 { margin: 0; font-size: 22px; color: #fff; }
+
+    /* Folder Import Modal */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+    }
+    .modal-mask.open { display: flex; }
+    .modal {
+      width: 440px;
+      background: #161b28;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h3 { margin: 0; font-size: 16px; }
+    .modal input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0e121c;
+      color: #fff;
+      font-size: 13px;
+      user-select: text;
+    }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 200px 1fr auto; }
+      .dock { grid-template-columns: 200px 1fr 200px; }
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <header>
-      <div class="brand">
-        <h1>PureStem</h1>
-        <span>极简人声剥离 · 原生 NCM · 片段混音</span>
-      </div>
-      <div class="badge" id="engineBadge">检测引擎中...</div>
-    </header>
+  <div class="drop-overlay" id="dropOverlay">
+    <h2>释放即可导入歌曲 / 网易云 .ncm 歌单</h2>
+  </div>
 
-    <div class="card">
-      <div class="dropzone" id="dropzone">
-        <strong>拖入一首或多首歌曲（支持批量 .ncm 歌单）</strong>
-        <p>原生支持网易云 <code>.ncm</code>、MP3、FLAC、WAV、OGG、M4A · 快捷键：<span class="kbd">Space</span> 播放/暂停 · <span class="kbd">←/→</span> 快退/快进 5s</p>
-        <input type="file" id="fileInput" multiple accept=".ncm,.mp3,.flac,.wav,.ogg,.m4a,audio/*" hidden />
-      </div>
-      <div class="status-line" id="statusLine" style="margin-top:10px;"></div>
-    </div>
-
-    <div class="card" id="playlistCard" style="display:none;">
-      <div class="section-title">
-        <span>📜 播放列表</span>
-        <span class="badge" id="playlistCount">0 首</span>
-      </div>
-      <div class="playlist" id="playlistBox"></div>
-    </div>
-
-    <div class="card" id="playerCard" style="display:none;">
-      <div class="track-header">
-        <div class="cover" id="coverBox">🎵</div>
-        <div class="track-meta">
-          <h2 id="trackTitle">未加载音频</h2>
-          <div class="sub" id="trackSub">—</div>
-        </div>
-        <button id="aiSeparateBtn" title="使用本地 AI 模型做录音室级人声/伴奏分离">✨ AI 深度剥离</button>
-      </div>
-
-      <div class="wave-wrap">
-        <canvas id="waveform" width="980" height="124"></canvas>
-      </div>
-      <div class="time-bar">
-        <span id="timeCurrent">00:00.0</span>
-        <span id="segmentInfo">提示：在波形上按住拖动可框选 [A - B] 片段</span>
-        <span id="timeTotal">00:00.0</span>
-      </div>
-
-      <div class="controls-row">
-        <button id="prevBtn">⏮ 上一首</button>
-        <button class="primary" id="playBtn">▶ 播放</button>
-        <button id="nextBtn">⏭ 下一首</button>
-        <button id="loopSegBtn">🔁 仅循环片段</button>
-        <button id="clearSegBtn">清除框选</button>
-        <button id="exportBtn" style="margin-left:auto;">⬇ 导出当前处理/片段 (WAV)</button>
+  <div class="modal-mask" id="folderModal">
+    <div class="modal">
+      <h3>📂 导入本地音乐文件夹</h3>
+      <p style="margin:0; font-size:12px; color:var(--muted);">输入本地目录路径，自动扫描并解码其中的 .ncm / MP3 / FLAC / WAV 文件：</p>
+      <input id="folderPathInput" placeholder="例如：D:\CloudMusic" />
+      <div class="modal-foot">
+        <button class="btn-ghost" id="closeFolderModal">取消</button>
+        <button class="btn-primary" id="confirmFolderImport">开始导入</button>
       </div>
     </div>
+  </div>
 
-    <div class="grid-2" id="mixerGrid" style="display:none;">
-      <div class="card">
-        <div class="section-title">
-          <span>🎤 一键人声剥离</span>
-          <span class="badge" id="modeTag">实时即时模式</span>
+  <input type="file" id="fileInput" multiple accept=".ncm,.mp3,.flac,.wav,.ogg,.m4a,audio/*" hidden />
+  <input type="file" id="overlayInput" accept=".ncm,.mp3,.flac,.wav,.ogg,.m4a,audio/*" hidden />
+
+  <div class="shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="logo-bar">
+        <div class="logo-mark">P</div>
+        <div class="logo-text">PureStem</div>
+        <div class="logo-ver">v0.3</div>
+      </div>
+
+      <div class="nav-group">
+        <button class="nav-btn active" id="navNow">💿 正在播放</button>
+        <button class="nav-btn" id="navStudioToggle">🎛 人声调音台</button>
+      </div>
+
+      <div class="side-section-title">
+        <span>本地歌单</span>
+        <span id="playlistCount">0 首</span>
+      </div>
+      <div class="import-actions">
+        <button class="btn-mini" id="importFilesBtn">＋ 导入文件</button>
+        <button class="btn-mini" id="importFolderBtn">📂 扫文件夹</button>
+      </div>
+
+      <div class="side-playlist" id="playlistBox"></div>
+
+      <div class="engine-foot">
+        <span class="dot"></span>
+        <span id="engineBadge">检测本地引擎中...</span>
+      </div>
+    </aside>
+
+    <!-- Main Center Stage -->
+    <main class="stage">
+      <div class="stage-topbar">
+        <div class="status-pill" id="statusLine">拖入任意 .ncm / MP3 / FLAC 歌曲即可开始听纯人声</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-mini" id="abCompareBtn" title="按一下在原曲与当前人声处理间切换对比">A/B 原曲对比</button>
+          <button class="btn-mini" id="exportBtn">⬇ 导出 WAV</button>
         </div>
-        <div class="pill-row">
-          <button class="pill active" data-preset="original">原曲</button>
-          <button class="pill" data-preset="eason-vocal">✨ 清唱质感 (Eason 推荐)</button>
-          <button class="pill" data-preset="pure-vocal">纯人声</button>
-          <button class="pill" data-preset="vocal-focus">人声突出</button>
-          <button class="pill" data-preset="instrumental">纯伴奏</button>
+      </div>
+
+      <!-- Empty State -->
+      <section class="empty-hero" id="emptyHero">
+        <div class="vinyl-placeholder">🎵</div>
+        <h2>让好声音，不再被伴奏淹没</h2>
+        <p>直接把网易云 <code>.ncm</code>、FLAC 或 MP3 拖进窗口。一键拉低伴奏听清唱，还可以在波形上框选任意片段单独调音、混音导出。</p>
+        <div class="cta-row">
+          <button class="btn-primary" id="heroImportBtn">选择歌曲 / .ncm</button>
+          <button class="btn-ghost" id="heroFolderBtn">导入本地文件夹</button>
         </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>人声比例</strong><span id="vocalVal">100%</span></div>
+      </section>
+
+      <!-- Now Playing Hero -->
+      <section class="now-playing" id="nowPlaying">
+        <div class="hero-row">
+          <div class="vinyl-wrap">
+            <div class="vinyl-disc" id="vinylDisc">
+              <div class="vinyl-art" id="coverBox">🎵</div>
+            </div>
+          </div>
+
+          <div class="hero-info">
+            <div class="hero-tag-row">
+              <span class="chip" id="formatTag">AUDIO</span>
+              <span class="chip cyan" id="modeTag">实时人声引擎</span>
+            </div>
+            <h1 id="trackTitle">未加载歌曲</h1>
+            <div class="hero-sub" id="trackSub">—</div>
+
+            <div class="preset-strip">
+              <button class="preset-btn active" data-preset="original">原曲</button>
+              <button class="preset-btn" data-preset="eason-vocal">✨ 清唱质感 (Eason)</button>
+              <button class="preset-btn" data-preset="pure-vocal">纯人声</button>
+              <button class="preset-btn" data-preset="vocal-focus">弱伴奏</button>
+              <button class="preset-btn" data-preset="instrumental">纯伴奏</button>
+              <button class="preset-btn ai-btn" id="aiSeparateBtn">⚡ AI 深度剥离</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="wave-card">
+          <div class="wave-head">
+            <span id="segmentInfo">拖动波形可框选 [A - B] 片段，仅对选中片段循环或导出</span>
+            <div class="wave-actions">
+              <button class="btn-mini" id="loopSegBtn">🔁 循环片段</button>
+              <button class="btn-mini" id="clearSegBtn">清除框选</button>
+            </div>
+          </div>
+          <canvas id="waveform" width="840" height="112"></canvas>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Collapsible Studio Drawer -->
+    <aside class="studio-drawer" id="studioDrawer">
+      <div class="drawer-title">
+        <span>🎛 调音与片段工坊</span>
+        <span class="chip" id="scopeBadge">整首</span>
+      </div>
+
+      <div class="studio-block">
+        <h4>人声 / 伴奏平衡</h4>
+        <div class="fader">
+          <div class="fader-head"><span>人声比例</span><span id="vocalVal">100%</span></div>
           <input type="range" id="vocalGain" min="0" max="150" value="100" />
         </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>伴奏比例</strong><span id="instVal">100%</span></div>
+        <div class="fader">
+          <div class="fader-head"><span>伴奏比例</span><span id="instVal">100%</span></div>
           <input type="range" id="instGain" min="0" max="150" value="100" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>片段淡入 (Fade In)</strong><span id="fadeInVal">0.0s</span></div>
-          <input type="range" id="fadeIn" min="0" max="5" step="0.2" value="0" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>片段淡出 (Fade Out)</strong><span id="fadeOutVal">0.0s</span></div>
-          <input type="range" id="fadeOut" min="0" max="5" step="0.2" value="0" />
         </div>
       </div>
 
-      <div class="card">
-        <div class="section-title">
-          <span>🎛 简易调音与片段混音</span>
-          <span class="badge" id="scopeBadge">作用于：整首</span>
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>低音 (Bass 120Hz)</strong><span id="bassVal">0 dB</span></div>
+      <div class="studio-block">
+        <h4>人声三段均衡 (EQ)</h4>
+        <div class="fader">
+          <div class="fader-head"><span>低频 (120Hz)</span><span id="bassVal">0 dB</span></div>
           <input type="range" id="eqBass" min="-12" max="12" step="0.5" value="0" />
         </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>人声质感 (Mid 1.8kHz)</strong><span id="midVal">0 dB</span></div>
+        <div class="fader">
+          <div class="fader-head"><span>人声质感 (1.8kHz)</span><span id="midVal">0 dB</span></div>
           <input type="range" id="eqMid" min="-12" max="12" step="0.5" value="0" />
         </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>气声/通透度 (Air 6kHz)</strong><span id="trebleVal">0 dB</span></div>
+        <div class="fader">
+          <div class="fader-head"><span>气声通透 (6kHz)</span><span id="trebleVal">0 dB</span></div>
           <input type="range" id="eqTreble" min="-12" max="12" step="0.5" value="0" />
         </div>
-        <div class="slider-row">
-          <div class="slider-head"><strong>播放速度</strong><span id="rateVal">1.00x</span></div>
+      </div>
+
+      <div class="studio-block">
+        <h4>片段淡入淡出 & 变速</h4>
+        <div class="fader">
+          <div class="fader-head"><span>淡入 (Fade In)</span><span id="fadeInVal">0.0s</span></div>
+          <input type="range" id="fadeIn" min="0" max="5" step="0.2" value="0" />
+        </div>
+        <div class="fader">
+          <div class="fader-head"><span>淡出 (Fade Out)</span><span id="fadeOutVal">0.0s</span></div>
+          <input type="range" id="fadeOut" min="0" max="5" step="0.2" value="0" />
+        </div>
+        <div class="fader">
+          <div class="fader-head"><span>播放速度</span><span id="rateVal">1.00x</span></div>
           <input type="range" id="playRate" min="0.7" max="1.35" step="0.05" value="1" />
         </div>
-        <div class="controls-row" style="margin-top:8px;">
-          <button id="overlayBtn">➕ 叠加一段混音音频</button>
-          <input type="file" id="overlayInput" accept=".ncm,.mp3,.flac,.wav,.ogg,.m4a,audio/*" hidden />
-          <span class="hint" id="overlayLabel" style="margin:0;">未叠加</span>
-        </div>
-        <div class="slider-row" id="overlayVolRow" style="display:none; margin-top:8px;">
-          <div class="slider-head"><strong>叠加音轨音量</strong><span id="overlayVolVal">50%</span></div>
+      </div>
+
+      <div class="studio-block">
+        <h4>片段叠轨混音</h4>
+        <button class="btn-mini" id="overlayBtn" style="width:100%;">➕ 选择叠加音频 (.ncm / MP3 / WAV)</button>
+        <div id="overlayLabel" style="font-size:11px; color:var(--muted); margin-top:6px;">未叠加第二音轨</div>
+        <div class="fader" id="overlayVolRow" style="display:none; margin-top:10px;">
+          <div class="fader-head"><span>叠加音轨音量</span><span id="overlayVolVal">50%</span></div>
           <input type="range" id="overlayVol" min="0" max="100" value="50" />
         </div>
       </div>
-    </div>
+    </aside>
+
+    <!-- Bottom Classic Player Dock -->
+    <footer class="dock">
+      <div class="dock-left">
+        <div class="dock-cover" id="dockCover">🎵</div>
+        <div class="dock-meta">
+          <div class="dock-title" id="dockTitle">PureStem</div>
+          <div class="dock-artist" id="dockArtist">等待导入音乐</div>
+        </div>
+      </div>
+
+      <div class="dock-center">
+        <div class="transport">
+          <button class="icon-btn" id="prevBtn" title="上一首">⏮</button>
+          <button class="play-circle" id="playBtn" title="播放 / 暂停 (Space)">▶</button>
+          <button class="icon-btn" id="nextBtn" title="下一首">⏭</button>
+        </div>
+        <div class="progress-row">
+          <span id="timeCurrent">00:00</span>
+          <div class="progress-track" id="progressTrack">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <span id="timeTotal">00:00</span>
+        </div>
+      </div>
+
+      <div class="dock-right">
+        <button class="icon-btn" id="quickSoloBtn" title="一键切换纯人声 / 原曲">🎤</button>
+        <span style="font-size:13px; color:var(--muted);">🔊</span>
+        <input type="range" class="vol-slider" id="masterVol" min="0" max="100" value="100" />
+        <button class="icon-btn active" id="dockStudioBtn" title="展开/收起右侧调音台">🎛</button>
+      </div>
+    </footer>
   </div>
 
   <script>
@@ -314,6 +812,7 @@
       instBuffer: null,
       overlayBuffer: null,
       useAiStems: false,
+      bypassFx: false,
       isPlaying: false,
       offset: 0,
       startedAt: 0,
@@ -324,7 +823,6 @@
       dragAnchor: 0,
       nodes: null,
       rafId: null,
-      aiAvailable: false,
     };
 
     const $ = (id) => document.getElementById(id);
@@ -337,7 +835,14 @@
       return state.ctx;
     }
 
-    function fmtTime(sec) {
+    function fmtClock(sec) {
+      if (!Number.isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function fmtPrecise(sec) {
       if (!Number.isFinite(sec) || sec < 0) sec = 0;
       const m = Math.floor(sec / 60);
       const s = sec - m * 60;
@@ -348,14 +853,11 @@
 
     async function checkHealth() {
       try {
-        const res = await fetch("/api/health");
-        const data = await res.json();
-        state.aiAvailable = Boolean(data.ai_engine && data.ai_engine.available);
-        $("engineBadge").textContent = state.aiAvailable
-          ? "AI 引擎已就绪 · 即时模式可用"
-          : "即时模式就绪 (可按需安装 AI 引擎)";
+        const data = await (await fetch("/api/health")).json();
+        const ai = Boolean(data.ai_engine?.available);
+        $("engineBadge").textContent = ai ? "AI + 即时双引擎就绪" : "实时人声引擎就绪";
       } catch {
-        $("engineBadge").textContent = "本地服务未连接";
+        $("engineBadge").textContent = "服务未连接";
       }
     }
 
@@ -371,14 +873,20 @@
     }
 
     function renderPlaylist() {
-      $("playlistCard").style.display = state.playlist.length > 0 ? "block" : "none";
       $("playlistCount").textContent = `${state.playlist.length} 首`;
       const box = $("playlistBox");
       box.innerHTML = "";
       state.playlist.forEach((tr, idx) => {
         const el = document.createElement("div");
-        el.className = "pl-item" + (idx === state.currentIndex ? " active" : "");
-        el.innerHTML = `<span>${idx + 1}. ${tr.title}</span><span class="meta">${tr.artist} · ${tr.format.toUpperCase()}</span>`;
+        el.className = "side-track" + (idx === state.currentIndex ? " active" : "");
+        el.innerHTML = `
+          <div class="idx">${idx === state.currentIndex && state.isPlaying ? "♪" : idx + 1}</div>
+          <div class="info">
+            <div class="name">${tr.title}</div>
+            <div class="artist">${tr.artist}</div>
+          </div>
+          <span class="fmt">${tr.format.toUpperCase()}</span>
+        `;
         el.addEventListener("click", () => selectTrack(idx, true));
         box.appendChild(el);
       });
@@ -387,20 +895,17 @@
     async function addFiles(fileList) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
-      const firstNewIndex = state.playlist.length;
+      const firstNew = state.playlist.length;
       for (const f of files) {
         try {
-          const track = await uploadFile(f);
-          state.playlist.push(track);
+          state.playlist.push(await uploadFile(f));
         } catch (err) {
           setStatus(`加载 ${f.name} 失败：${err.message}`);
         }
       }
       renderPlaylist();
       if (state.currentIndex === -1 && state.playlist.length > 0) {
-        await selectTrack(firstNewIndex, false);
-      } else if (state.playlist.length > firstNewIndex) {
-        setStatus(`已添加 ${state.playlist.length - firstNewIndex} 首歌曲到播放列表`);
+        await selectTrack(firstNew, true);
       }
     }
 
@@ -418,47 +923,61 @@
       state.offset = 0;
       renderPlaylist();
 
+      $("emptyHero").style.display = "none";
+      $("nowPlaying").style.display = "flex";
       $("trackTitle").textContent = track.title;
-      $("trackSub").textContent = [track.artist, track.album, track.format.toUpperCase()].filter(Boolean).join(" · ");
-      $("coverBox").innerHTML = track.cover_url ? `<img src="${track.cover_url}" alt="cover" />` : "🎵";
-      $("modeTag").textContent = "实时即时模式";
+      $("trackSub").textContent = [track.artist, track.album].filter(Boolean).join(" · ") || "本地音频";
+      $("formatTag").textContent = track.format.toUpperCase();
+      $("modeTag").textContent = "实时人声引擎";
+      $("dockTitle").textContent = track.title;
+      $("dockArtist").textContent = track.artist;
+
+      const artHtml = track.cover_url ? `<img src="${track.cover_url}" alt="cover" />` : "🎵";
+      $("coverBox").innerHTML = artHtml;
+      $("dockCover").innerHTML = artHtml;
 
       const ctx = ensureAudioCtx();
-      setStatus(`正在解码波形：${track.title}...`);
+      setStatus(`正在解析波形：${track.title}...`);
       const audioRes = await fetch(track.audio_url);
       state.mainBuffer = await ctx.decodeAudioData(await audioRes.arrayBuffer());
 
-      $("playerCard").style.display = "block";
-      $("mixerGrid").style.display = "grid";
-      $("timeTotal").textContent = fmtTime(state.mainBuffer.duration);
+      $("timeTotal").textContent = fmtClock(state.mainBuffer.duration);
+      $("timeCurrent").textContent = "00:00";
+      $("progressFill").style.width = "0%";
       updateSegmentUI();
       drawWaveform(0);
-      setStatus(`已就绪：${track.title}（${fmtTime(state.mainBuffer.duration)}）`);
+      setStatus(`正在播放：${track.title} — ${track.artist}`);
       if (autoplay) startPlayback();
+    }
+
+    function getEffectiveMix() {
+      if (state.bypassFx) {
+        return { v: 1.0, i: 1.0, b: 0, m: 0, t: 0 };
+      }
+      return {
+        v: parseFloat($("vocalGain").value) / 100,
+        i: parseFloat($("instGain").value) / 100,
+        b: parseFloat($("eqBass").value),
+        m: parseFloat($("eqMid").value),
+        t: parseFloat($("eqTreble").value),
+      };
     }
 
     function buildAudioGraph(ctx, startOffset, durationLimit, isOffline = false) {
       const rate = parseFloat($("playRate").value);
-      const vocalGainVal = parseFloat($("vocalGain").value) / 100;
-      const instGainVal = parseFloat($("instGain").value) / 100;
+      const mix = getEffectiveMix();
       const fadeInSec = parseFloat($("fadeIn").value);
       const fadeOutSec = parseFloat($("fadeOut").value);
 
       const eqBass = ctx.createBiquadFilter();
-      eqBass.type = "lowshelf";
-      eqBass.frequency.value = 120;
-      eqBass.gain.value = parseFloat($("eqBass").value);
-
+      eqBass.type = "lowshelf"; eqBass.frequency.value = 120; eqBass.gain.value = mix.b;
       const eqMid = ctx.createBiquadFilter();
-      eqMid.type = "peaking";
-      eqMid.frequency.value = 1800;
-      eqMid.Q.value = 1.0;
-      eqMid.gain.value = parseFloat($("eqMid").value);
-
+      eqMid.type = "peaking"; eqMid.frequency.value = 1800; eqMid.Q.value = 1.0; eqMid.gain.value = mix.m;
       const eqTreble = ctx.createBiquadFilter();
-      eqTreble.type = "highshelf";
-      eqTreble.frequency.value = 6000;
-      eqTreble.gain.value = parseFloat($("eqTreble").value);
+      eqTreble.type = "highshelf"; eqTreble.frequency.value = 6000; eqTreble.gain.value = mix.t;
+
+      const masterVol = ctx.createGain();
+      masterVol.gain.value = isOffline ? 1.0 : parseFloat($("masterVol").value) / 100;
 
       const masterEnv = ctx.createGain();
       masterEnv.gain.value = 1.0;
@@ -477,66 +996,55 @@
       eqBass.connect(eqMid);
       eqMid.connect(eqTreble);
       eqTreble.connect(masterEnv);
-      masterEnv.connect(ctx.destination);
+      masterEnv.connect(masterVol);
+      masterVol.connect(ctx.destination);
 
       const sources = [];
       let vocalGainNode, instGainNode;
 
       if (state.useAiStems && state.vocalBuffer && state.instBuffer) {
         const vSrc = ctx.createBufferSource();
-        vSrc.buffer = state.vocalBuffer;
-        vSrc.playbackRate.value = rate;
-        vocalGainNode = ctx.createGain();
-        vocalGainNode.gain.value = vocalGainVal;
+        vSrc.buffer = state.vocalBuffer; vSrc.playbackRate.value = rate;
+        vocalGainNode = ctx.createGain(); vocalGainNode.gain.value = mix.v;
         vSrc.connect(vocalGainNode).connect(eqBass);
         sources.push(vSrc);
 
         const iSrc = ctx.createBufferSource();
-        iSrc.buffer = state.instBuffer;
-        iSrc.playbackRate.value = rate;
-        instGainNode = ctx.createGain();
-        instGainNode.gain.value = instGainVal;
+        iSrc.buffer = state.instBuffer; iSrc.playbackRate.value = rate;
+        instGainNode = ctx.createGain(); instGainNode.gain.value = mix.i;
         iSrc.connect(instGainNode).connect(eqBass);
         sources.push(iSrc);
       } else {
         const src = ctx.createBufferSource();
-        src.buffer = state.mainBuffer;
-        src.playbackRate.value = rate;
+        src.buffer = state.mainBuffer; src.playbackRate.value = rate;
         sources.push(src);
 
         const splitter = ctx.createChannelSplitter(2);
         src.connect(splitter);
 
-        const midSum = ctx.createGain();
-        midSum.gain.value = 0.5;
+        const midSum = ctx.createGain(); midSum.gain.value = 0.5;
         splitter.connect(midSum, 0);
         splitter.connect(midSum, Math.min(1, state.mainBuffer.numberOfChannels - 1));
 
-        const sideSum = ctx.createGain();
-        sideSum.gain.value = 0.5;
-        const invertR = ctx.createGain();
-        invertR.gain.value = -1;
+        const sideSum = ctx.createGain(); sideSum.gain.value = 0.5;
+        const invertR = ctx.createGain(); invertR.gain.value = -1;
         splitter.connect(sideSum, 0);
         splitter.connect(invertR, Math.min(1, state.mainBuffer.numberOfChannels - 1));
         invertR.connect(sideSum);
 
         const vocalHP = ctx.createBiquadFilter();
-        vocalHP.type = "highpass";
-        vocalHP.frequency.value = 140;
-        vocalGainNode = ctx.createGain();
-        vocalGainNode.gain.value = vocalGainVal;
+        vocalHP.type = "highpass"; vocalHP.frequency.value = 135;
+        vocalGainNode = ctx.createGain(); vocalGainNode.gain.value = mix.v;
         midSum.connect(vocalHP).connect(vocalGainNode).connect(eqBass);
 
-        instGainNode = ctx.createGain();
-        instGainNode.gain.value = instGainVal;
+        instGainNode = ctx.createGain(); instGainNode.gain.value = mix.i;
         sideSum.connect(instGainNode).connect(eqBass);
       }
 
       let overlayGainNode = null;
       if (state.overlayBuffer) {
         const oSrc = ctx.createBufferSource();
-        oSrc.buffer = state.overlayBuffer;
-        oSrc.playbackRate.value = rate;
+        oSrc.buffer = state.overlayBuffer; oSrc.playbackRate.value = rate;
         overlayGainNode = ctx.createGain();
         overlayGainNode.gain.value = parseFloat($("overlayVol").value) / 100;
         oSrc.connect(overlayGainNode).connect(eqBass);
@@ -548,7 +1056,18 @@
         else s.start(0, startOffset);
       }
 
-      return { sources, vocalGainNode, instGainNode, overlayGainNode, eqBass, eqMid, eqTreble };
+      return { sources, vocalGainNode, instGainNode, overlayGainNode, eqBass, eqMid, eqTreble, masterVol };
+    }
+
+    function applyLiveParams() {
+      if (!state.nodes) return;
+      const mix = getEffectiveMix();
+      if (state.nodes.vocalGainNode) state.nodes.vocalGainNode.gain.value = mix.v;
+      if (state.nodes.instGainNode) state.nodes.instGainNode.gain.value = mix.i;
+      if (state.nodes.eqBass) state.nodes.eqBass.gain.value = mix.b;
+      if (state.nodes.eqMid) state.nodes.eqMid.gain.value = mix.m;
+      if (state.nodes.eqTreble) state.nodes.eqTreble.gain.value = mix.t;
+      if (state.nodes.masterVol) state.nodes.masterVol.gain.value = parseFloat($("masterVol").value) / 100;
     }
 
     function startPlayback() {
@@ -568,7 +1087,9 @@
       state.offset = startAt;
       state.startedAt = ctx.currentTime;
       state.isPlaying = true;
-      $("playBtn").textContent = "⏸ 暂停";
+      $("playBtn").textContent = "⏸";
+      $("vinylDisc").classList.add("playing");
+      renderPlaylist();
 
       state.nodes.sources[0].onended = () => {
         if (!state.isPlaying) return;
@@ -583,7 +1104,6 @@
           drawWaveform(0);
         }
       };
-
       tickUI();
     }
 
@@ -599,8 +1119,10 @@
         state.offset += (state.ctx.currentTime - state.startedAt) * rate;
       }
       state.isPlaying = false;
-      $("playBtn").textContent = "▶ 播放";
+      $("playBtn").textContent = "▶";
+      $("vinylDisc").classList.remove("playing");
       if (state.rafId) cancelAnimationFrame(state.rafId);
+      renderPlaylist();
     }
 
     function getCurrentTime() {
@@ -610,9 +1132,10 @@
     }
 
     function tickUI() {
-      if (!state.isPlaying) return;
+      if (!state.isPlaying || !state.mainBuffer) return;
       const cur = getCurrentTime();
-      $("timeCurrent").textContent = fmtTime(cur);
+      $("timeCurrent").textContent = fmtClock(cur);
+      $("progressFill").style.width = `${(cur / state.mainBuffer.duration) * 100}%`;
       drawWaveform(cur);
       state.rafId = requestAnimationFrame(tickUI);
     }
@@ -641,16 +1164,16 @@
       }
 
       const playX = (playheadSec / state.mainBuffer.duration) * w;
-      for (let x = 0; x < w; x += 2) {
+      for (let x = 0; x < w; x += 3) {
         let peak = 0;
         const base = x * step;
-        for (let j = 0; j < step; j += 8) {
+        for (let j = 0; j < step; j += 10) {
           const v = Math.abs(data[base + j] || 0);
           if (v > peak) peak = v;
         }
-        const barH = Math.max(2, peak * (h * 0.85));
-        c2d.fillStyle = x <= playX ? "#7c5cff" : "#3a4666";
-        c2d.fillRect(x, mid - barH / 2, 1.5, barH);
+        const barH = Math.max(3, peak * (h * 0.86));
+        c2d.fillStyle = x <= playX ? "#ec4141" : "rgba(255,255,255,0.22)";
+        c2d.fillRect(x, mid - barH / 2, 2, barH);
       }
       c2d.fillStyle = "#ffffff";
       c2d.fillRect(playX, 0, 2, h);
@@ -658,11 +1181,11 @@
 
     function updateSegmentUI() {
       if (state.segStart != null && state.segEnd != null) {
-        $("segmentInfo").textContent = `已框选片段：${fmtTime(state.segStart)} → ${fmtTime(state.segEnd)} (${(state.segEnd - state.segStart).toFixed(1)}s)`;
-        $("scopeBadge").textContent = "作用于：选中片段";
+        $("segmentInfo").textContent = `已框选片段：${fmtPrecise(state.segStart)} → ${fmtPrecise(state.segEnd)} (${(state.segEnd - state.segStart).toFixed(1)}s)`;
+        $("scopeBadge").textContent = "选中片段";
       } else {
-        $("segmentInfo").textContent = "提示：在波形上按住拖动可框选 [A - B] 片段";
-        $("scopeBadge").textContent = "作用于：整首";
+        $("segmentInfo").textContent = "拖动波形可框选 [A - B] 片段，仅对选中片段循环或导出";
+        $("scopeBadge").textContent = "整首";
       }
     }
 
@@ -682,8 +1205,7 @@
       const url = URL.createObjectURL(wavBlob);
       const a = document.createElement("a");
       a.href = url;
-      const baseName = (state.track && state.track.title) || "purestem";
-      a.download = `${baseName}_purestem.wav`;
+      a.download = `${(state.track && state.track.title) || "purestem"}_purestem.wav`;
       a.click();
       URL.revokeObjectURL(url);
       setStatus("WAV 导出完成！");
@@ -720,43 +1242,93 @@
       return new Blob([ab], { type: "audio/wav" });
     }
 
-    const dz = $("dropzone");
-    dz.addEventListener("click", () => $("fileInput").click());
-    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
-    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-    dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("dragover"); addFiles(e.dataTransfer.files); });
+    // Window-wide Drag & Drop
+    let dragCounter = 0;
+    window.addEventListener("dragenter", (e) => { e.preventDefault(); dragCounter++; $("dropOverlay").classList.add("visible"); });
+    window.addEventListener("dragover", (e) => { e.preventDefault(); });
+    window.addEventListener("dragleave", () => { dragCounter--; if (dragCounter <= 0) { dragCounter = 0; $("dropOverlay").classList.remove("visible"); } });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      $("dropOverlay").classList.remove("visible");
+      addFiles(e.dataTransfer.files);
+    });
+
+    // Buttons & Modals
+    $("importFilesBtn").addEventListener("click", () => $("fileInput").click());
+    $("heroImportBtn").addEventListener("click", () => $("fileInput").click());
     $("fileInput").addEventListener("change", (e) => addFiles(e.target.files));
+
+    const openFolderModal = () => { $("folderModal").classList.add("open"); $("folderPathInput").focus(); };
+    $("importFolderBtn").addEventListener("click", openFolderModal);
+    $("heroFolderBtn").addEventListener("click", openFolderModal);
+    $("closeFolderModal").addEventListener("click", () => $("folderModal").classList.remove("open"));
+    $("confirmFolderImport").addEventListener("click", async () => {
+      const folder = $("folderPathInput").value.trim();
+      if (!folder) return;
+      $("folderModal").classList.remove("open");
+      setStatus(`正在扫描文件夹 ${folder}...`);
+      const res = await fetch("/api/import-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folder }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setStatus(`导入失败：${data.error}`); return; }
+      const firstNew = state.playlist.length;
+      state.playlist.push(...(data.imported || []));
+      renderPlaylist();
+      setStatus(`已导入 ${data.count} 首歌曲`);
+      if (state.currentIndex === -1 && state.playlist.length > 0) selectTrack(firstNew, true);
+    });
+
+    const toggleStudio = () => {
+      const collapsed = $("studioDrawer").classList.toggle("collapsed");
+      $("dockStudioBtn").classList.toggle("active", !collapsed);
+    };
+    $("dockStudioBtn").addEventListener("click", toggleStudio);
+    $("navStudioToggle").addEventListener("click", toggleStudio);
 
     $("playBtn").addEventListener("click", () => state.isPlaying ? stopPlayback(true) : startPlayback());
     $("prevBtn").addEventListener("click", () => selectTrack(Math.max(0, state.currentIndex - 1), state.isPlaying));
     $("nextBtn").addEventListener("click", () => selectTrack(Math.min(state.playlist.length - 1, state.currentIndex + 1), state.isPlaying));
     $("loopSegBtn").addEventListener("click", () => {
       state.loopSegment = !state.loopSegment;
-      $("loopSegBtn").classList.toggle("active", state.loopSegment);
+      $("loopSegBtn").style.borderColor = state.loopSegment ? "var(--accent-2)" : "";
+      $("loopSegBtn").style.color = state.loopSegment ? "var(--accent-2)" : "";
       if (state.isPlaying) startPlayback();
     });
     $("clearSegBtn").addEventListener("click", () => {
       state.segStart = null; state.segEnd = null; state.loopSegment = false;
-      $("loopSegBtn").classList.remove("active");
+      $("loopSegBtn").style.borderColor = ""; $("loopSegBtn").style.color = "";
       updateSegmentUI(); drawWaveform();
     });
     $("exportBtn").addEventListener("click", exportWav);
 
-    // Keyboard shortcuts
-    window.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "INPUT" || !state.mainBuffer) return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        state.isPlaying ? stopPlayback(true) : startPlayback();
-      } else if (e.code === "ArrowRight") {
-        state.offset = Math.min(state.mainBuffer.duration - 0.1, getCurrentTime() + 5);
-        if (state.isPlaying) startPlayback(); else drawWaveform(state.offset);
-      } else if (e.code === "ArrowLeft") {
-        state.offset = Math.max(0, getCurrentTime() - 5);
-        if (state.isPlaying) startPlayback(); else drawWaveform(state.offset);
-      }
+    $("abCompareBtn").addEventListener("click", () => {
+      state.bypassFx = !state.bypassFx;
+      $("abCompareBtn").style.borderColor = state.bypassFx ? "var(--accent)" : "";
+      $("abCompareBtn").textContent = state.bypassFx ? "A/B：当前为原曲" : "A/B 原曲对比";
+      applyLiveParams();
     });
 
+    $("quickSoloBtn").addEventListener("click", () => {
+      const isSolo = $("quickSoloBtn").classList.toggle("active");
+      applyPreset(isSolo ? "eason-vocal" : "original");
+    });
+
+    // Progress bar click-to-seek
+    $("progressTrack").addEventListener("click", (e) => {
+      if (!state.mainBuffer) return;
+      const rect = $("progressTrack").getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      state.offset = ratio * state.mainBuffer.duration;
+      $("timeCurrent").textContent = fmtClock(state.offset);
+      $("progressFill").style.width = `${ratio * 100}%`;
+      if (state.isPlaying) startPlayback(); else drawWaveform(state.offset);
+    });
+
+    // Waveform segment drag & seek
     canvas.addEventListener("mousedown", (e) => {
       if (!state.mainBuffer) return;
       const rect = canvas.getBoundingClientRect();
@@ -780,25 +1352,36 @@
       const t = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * state.mainBuffer.duration;
       if (Math.abs(t - state.dragAnchor) <= 0.25) {
         state.offset = t;
-        $("timeCurrent").textContent = fmtTime(t);
+        $("timeCurrent").textContent = fmtClock(t);
+        $("progressFill").style.width = `${(t / state.mainBuffer.duration) * 100}%`;
         if (state.isPlaying) startPlayback(); else drawWaveform(t);
       }
     });
 
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || !state.mainBuffer) return;
+      if (e.code === "Space") { e.preventDefault(); state.isPlaying ? stopPlayback(true) : startPlayback(); }
+      else if (e.code === "ArrowRight") { state.offset = Math.min(state.mainBuffer.duration - 0.1, getCurrentTime() + 5); if (state.isPlaying) startPlayback(); else drawWaveform(state.offset); }
+      else if (e.code === "ArrowLeft") { state.offset = Math.max(0, getCurrentTime() - 5); if (state.isPlaying) startPlayback(); else drawWaveform(state.offset); }
+    });
+
+    // Sliders
     function bindSlider(id, labelId, suffix, onUpdate) {
       $(id).addEventListener("input", () => {
         const val = $(id).value;
-        $(labelId).textContent = `${val}${suffix}`;
+        if (labelId) $(labelId).textContent = `${val}${suffix}`;
         onUpdate(parseFloat(val));
       });
     }
-    bindSlider("vocalGain", "vocalVal", "%", (v) => { if (state.nodes?.vocalGainNode) state.nodes.vocalGainNode.gain.value = v / 100; });
-    bindSlider("instGain", "instVal", "%", (v) => { if (state.nodes?.instGainNode) state.nodes.instGainNode.gain.value = v / 100; });
+    bindSlider("vocalGain", "vocalVal", "%", applyLiveParams);
+    bindSlider("instGain", "instVal", "%", applyLiveParams);
+    bindSlider("eqBass", "bassVal", " dB", applyLiveParams);
+    bindSlider("eqMid", "midVal", " dB", applyLiveParams);
+    bindSlider("eqTreble", "trebleVal", " dB", applyLiveParams);
+    bindSlider("masterVol", null, "", applyLiveParams);
     bindSlider("fadeIn", "fadeInVal", "s", () => {});
     bindSlider("fadeOut", "fadeOutVal", "s", () => {});
-    bindSlider("eqBass", "bassVal", " dB", (v) => { if (state.nodes?.eqBass) state.nodes.eqBass.gain.value = v; });
-    bindSlider("eqMid", "midVal", " dB", (v) => { if (state.nodes?.eqMid) state.nodes.eqMid.gain.value = v; });
-    bindSlider("eqTreble", "trebleVal", " dB", (v) => { if (state.nodes?.eqTreble) state.nodes.eqTreble.gain.value = v; });
     bindSlider("playRate", "rateVal", "x", () => { if (state.isPlaying) startPlayback(); });
     bindSlider("overlayVol", "overlayVolVal", "%", (v) => { if (state.nodes?.overlayGainNode) state.nodes.overlayGainNode.gain.value = v / 100; });
 
@@ -809,26 +1392,25 @@
       "vocal-focus": { v: 115, i: 30, b: 0, m: 1.5, t: 0.5 },
       instrumental: { v: 0, i: 110, b: 1, m: 0, t: 0 },
     };
+    function applyPreset(key) {
+      const p = presets[key];
+      if (!p) return;
+      state.bypassFx = false;
+      $("abCompareBtn").style.borderColor = "";
+      $("abCompareBtn").textContent = "A/B 原曲对比";
+      document.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b.dataset.preset === key));
+      $("vocalGain").value = p.v; $("vocalVal").textContent = `${p.v}%`;
+      $("instGain").value = p.i; $("instVal").textContent = `${p.i}%`;
+      $("eqBass").value = p.b; $("bassVal").textContent = `${p.b} dB`;
+      $("eqMid").value = p.m; $("midVal").textContent = `${p.m} dB`;
+      $("eqTreble").value = p.t; $("trebleVal").textContent = `${p.t} dB`;
+      applyLiveParams();
+    }
     document.querySelectorAll("[data-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        const p = presets[btn.dataset.preset];
-        $("vocalGain").value = p.v; $("vocalVal").textContent = `${p.v}%`;
-        $("instGain").value = p.i; $("instVal").textContent = `${p.i}%`;
-        $("eqBass").value = p.b; $("bassVal").textContent = `${p.b} dB`;
-        $("eqMid").value = p.m; $("midVal").textContent = `${p.m} dB`;
-        $("eqTreble").value = p.t; $("trebleVal").textContent = `${p.t} dB`;
-        if (state.nodes) {
-          if (state.nodes.vocalGainNode) state.nodes.vocalGainNode.gain.value = p.v / 100;
-          if (state.nodes.instGainNode) state.nodes.instGainNode.gain.value = p.i / 100;
-          if (state.nodes.eqBass) state.nodes.eqBass.gain.value = p.b;
-          if (state.nodes.eqMid) state.nodes.eqMid.gain.value = p.m;
-          if (state.nodes.eqTreble) state.nodes.eqTreble.gain.value = p.t;
-        }
-      });
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
     });
 
+    // Overlay track
     $("overlayBtn").addEventListener("click", () => $("overlayInput").click());
     $("overlayInput").addEventListener("change", async (e) => {
       const f = e.target.files[0];
@@ -838,7 +1420,7 @@
         const ctx = ensureAudioCtx();
         state.overlayBuffer = await ctx.decodeAudioData(await (await fetch(track.audio_url)).arrayBuffer());
         $("overlayLabel").textContent = `已叠加：${track.title}`;
-        $("overlayVolRow").style.display = "flex";
+        $("overlayVolRow").style.display = "block";
         setStatus(`叠加音轨已就绪：${track.title}`);
         if (state.isPlaying) startPlayback();
       } catch (err) {
@@ -846,6 +1428,7 @@
       }
     });
 
+    // AI Separation
     $("aiSeparateBtn").addEventListener("click", async () => {
       if (!state.track) return;
       setStatus("正在启动本地 AI 人声剥离...");
@@ -859,8 +1442,8 @@
           if (t.vocals_url) state.vocalBuffer = await ctx.decodeAudioData(await (await fetch(t.vocals_url)).arrayBuffer());
           if (t.instrumental_url) state.instBuffer = await ctx.decodeAudioData(await (await fetch(t.instrumental_url)).arrayBuffer());
           state.useAiStems = Boolean(state.vocalBuffer && state.instBuffer);
-          $("modeTag").textContent = "AI 录音室级独立音轨";
-          setStatus("AI 深度剥离完成！现在拉动人声/伴奏推子即可听纯清唱。");
+          $("modeTag").textContent = "AI 录音室级音轨";
+          setStatus("AI 深度剥离完成！现在拉动伴奏推子即可听纯清唱。");
           if (state.isPlaying) startPlayback();
         } else if (t.ai_status === "error") {
           clearInterval(poll);
