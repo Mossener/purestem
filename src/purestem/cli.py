@@ -8,8 +8,13 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
+from .desktop import launch_desktop_app
 from .ncm import decode_ncm_file
 from .server import create_server
+
+
+def _cmd_app(args: argparse.Namespace) -> int:
+    return launch_desktop_app(host=args.host, port=args.port, width=args.width, height=args.height)
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
@@ -51,7 +56,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"purestem {__version__}")
     sub = parser.add_subparsers(dest="command")
 
-    p_serve = sub.add_parser("serve", help="Start the local PureStem player (default)")
+    p_app = sub.add_parser("app", help="Launch PureStem as a standalone desktop App (default)")
+    p_app.add_argument("--host", default="127.0.0.1")
+    p_app.add_argument("--port", type=int, default=0, help="Port (0 = auto free port)")
+    p_app.add_argument("--width", type=int, default=1120)
+    p_app.add_argument("--height", type=int, default=820)
+    p_app.set_defaults(func=_cmd_app)
+
+    p_serve = sub.add_parser("serve", help="Start PureStem in browser/web server mode")
     p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     p_serve.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
     p_serve.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
@@ -69,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "command", None):
-        args = parser.parse_args(["serve", *(argv or [])])
+        args = parser.parse_args(["app", *(argv or [])])
     return int(args.func(args))
 
 
